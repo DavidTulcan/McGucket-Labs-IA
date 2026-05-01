@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+
+{% block sidebar_chats %}
+    {% for s in sesiones %}
+        <a href="/chat/{{ s.id }}" class="chat-item {% if s.id == sesion_actual.id %}active{% endif %}">
+            <ion-icon name="chatbubble-outline"></ion-icon>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ s.titulo }}</span>
+        </a>
+    {% endfor %}
+{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<style>
+    .chat-box { 
+        display: flex; 
+        flex-direction: column; 
+        height: 100%; 
+        background: transparent; 
+        overflow: hidden; /* NUEVO: Atrapa el contenido largo y fuerza al historial a usar scroll */
+    }
+    
+    .chat-history { 
+        flex: 1; padding: 20px; overflow-y: auto; 
+        display: flex; flex-direction: column; scroll-behavior: smooth; 
+    }
+    
+    /* Burbujas estilo iMessage iOS */
+    .message { 
+        margin-bottom: 15px; 
+        max-width: 75%; 
+        padding: 12px 18px; 
+        border-radius: 20px; /* Redondeado extremo iOS */
+        line-height: 1.5; 
+        font-size: 1rem; 
+        letter-spacing: -0.2px;
+    }
+    
+    .user-msg { 
+        background-color: var(--ios-blue); 
+        color: white; 
+        align-self: flex-end; 
+        border-bottom-right-radius: 4px; /* Colita del globo de texto */
+        box-shadow: 0 4px 15px var(--neon-glow);
+    }
+    
+    .ia-msg { 
+        background-color: var(--ios-surface); 
+        color: var(--text-main); 
+        align-self: flex-start; 
+        border: 1px solid var(--glass-border); 
+        border-bottom-left-radius: 4px; 
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+    
+    .ia-msg p { margin-top: 0; margin-bottom: 10px;}
+    .ia-msg p:last-child { margin-bottom: 0; }
+    .ia-msg pre { background: #000000; padding: 15px; border-radius: 12px; overflow-x: auto; border: 1px solid #333;}
+    .ia-msg code { font-family: 'Courier New', Courier, monospace; font-size: 0.9em; color: #00ffcc;}
+    
+    /* Contenedor de Input estilo iPhone (Forma de píldora) */
+    .chat-input-wrapper {
+        padding: 20px;
+        background: transparent;
+    }
+    
+    .chat-input-container { 
+        background: var(--ios-surface); 
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border); 
+        display: flex; 
+        gap: 10px; 
+        align-items: center;
+        padding: 8px 12px;
+        border-radius: 30px; /* Forma de píldora iOS */
+    }
+    
+    input[type="text"] { 
+        flex: 1; 
+        padding: 10px 15px; 
+        background: transparent;
+        border: none; 
+        outline: none; 
+        color: white;
+        font-size: 1rem;
+        font-family: inherit;
+    }
+    
+    input[type="text"]::placeholder { color: var(--text-muted); }
+    
+    /* Botones minimalistas iOS */
+    button { 
+        background-color: var(--ios-blue); 
+        color: white; 
+        border: none; 
+        border-radius: 50%; 
+        width: 40px; height: 40px;
+        display: flex; justify-content: center; align-items: center;
+        cursor: pointer; 
+        transition: transform 0.1s;
+    }
+    
+    button:active { transform: scale(0.9); }
+    button ion-icon { font-size: 1.2rem; }
+    
+    .btn-mic { 
+        background-color: transparent; 
+        color: var(--text-muted); 
+    }
+    .btn-mic:hover { color: white; background-color: rgba(255,255,255,0.1); }
+    
+    /* Animación iOS para grabando */
+    .grabando { 
+        color: #FF453A; /* Rojo iOS */
+        animation: latido 1.5s infinite ease-in-out; 
+    }
+    @keyframes latido { 
+        0% { transform: scale(1); } 
+        50% { transform: scale(1.2); } 
+        100% { transform: scale(1); } 
+    }
+</style>
+
+<input type="hidden" id="sesion-id" value="{{ sesion_actual.id }}">
+
+<div class="chat-box">
+    <div class="chat-history" id="chat-history">
+        {% if not historial %}
+            <div class="message ia-msg">
+                <p>Terminal inicializada. Conexión segura establecida.</p>
+            </div>
+        {% else %}
+            {% for msg in historial %}
+                {% if msg.rol == 'usuario' %}
+                    <div class="message user-msg">{{ msg.contenido }}</div>
+                {% else %}
+                    <div class="message ia-msg markdown-content">{{ msg.contenido }}</div>
+                {% endif %}
+            {% endfor %}
+        {% endif %}
+    </div>
+    
+    <div class="chat-input-wrapper">
+        <!-- Mostrar nombre del archivo si hay uno seleccionado -->
+        <div id="file-indicator" style="display: none; padding: 0 20px 10px 20px; color: var(--ios-blue); font-size: 0.8rem;">
+            <ion-icon name="document-text"></ion-icon> <span id="file-name-text">Archivo.pdf</span> adjuntado
+        </div>
+
+        <div class="chat-input-container">
+            <!-- Botón de Adjuntar PDF (Estilo iOS) -->
+            <label for="file-upload" class="btn-mic" style="cursor: pointer; margin-right: 5px;">
+                <ion-icon name="attach-outline" style="transform: rotate(45deg);"></ion-icon>
+            </label>
+           <input id="file-upload" type="file" accept=".pdf, image/*" style="display: none;" onchange="mostrarArchivo()">
+
+            <button id="btn-mic" class="btn-mic" onclick="alternarMicrofono()" title="Dictar por voz">
+                <ion-icon name="mic"></ion-icon>
+            </button>
+            
+            <input type="text" id="user-input" placeholder="Mensaje..." onkeypress="if(event.key === 'Enter') enviarMensaje()">
+            
+            <button onclick="enviarMensaje()">
+                <ion-icon name="arrow-up"></ion-icon>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    marked.setOptions({
+        highlight: function(code, lang) {
+            const language = hljs.getLanguage(lang) ? lang : 'plaintext';
+            return hljs.highlight(code, { language }).value;
+        }
+    });
+
+    function renderizarHistorial() {
+        document.querySelectorAll('.markdown-content').forEach(div => {
+            const rawText = div.textContent || div.innerText;
+            div.innerHTML = marked.parse(rawText);
+        });
+        hacerScrollAbajo();
+    }
+
+    function hacerScrollAbajo() {
+        const chatHistory = document.getElementById('chat-history');
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+    }
+    renderizarHistorial();
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let estaGrabando = false;
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = false; 
+        recognition.lang = 'es-ES';     
+
+        recognition.onstart = function() {
+            estaGrabando = true;
+            document.getElementById('btn-mic').classList.add('grabando');
+            document.getElementById('user-input').placeholder = "Escuchando...";
+        };
+
+        recognition.onresult = function(event) {
+            const transcript = event.results[0][0].transcript;
+            document.getElementById('user-input').value = transcript;
+        };
+
+        recognition.onerror = function(event) {
+            console.error("Error de voz:", event.error);
+            detenerMicrofono();
+        };
+
+        recognition.onend = function() {
+            detenerMicrofono();
+        };
+    } else {
+        alert("Tu navegador no soporta dictado por voz. Usa Chrome o Edge.");
+    }
+
+    function alternarMicrofono() {
+        if (!SpeechRecognition) return;
+        if (estaGrabando) {
+            recognition.stop();
+        } else {
+            recognition.start();
+        }
+    }
+
+    function detenerMicrofono() {
+        estaGrabando = false;
+        document.getElementById('btn-mic').classList.remove('grabando');
+        document.getElementById('user-input').placeholder = "Mensaje...";
+    }
+
+    function leerTextoEnVozAlta(textoMarkdown) {
+        const textoLimpio = textoMarkdown.replace(/[*#_]/g, '');
+        const voz = new SpeechSynthesisUtterance(textoLimpio);
+        voz.lang = 'es-ES';
+        voz.rate = 1.05; 
+        window.speechSynthesis.speak(voz);
+    }
+
+    let archivoBase64 = null;
+    let nombreArchivo = null;
+
+    function mostrarArchivo() {
+        const inputArchivo = document.getElementById('file-upload');
+        if (inputArchivo.files.length > 0) {
+            const archivo = inputArchivo.files[0];
+            nombreArchivo = archivo.name;
+            document.getElementById('file-indicator').style.display = 'block';
+
+            // Magia visual: Si es imagen, ponemos el ícono de foto. Si es PDF, el de documento.
+            const esImagen = archivo.type.startsWith('image/');
+            const iconName = esImagen ? 'image-outline' : 'document-text';
+            
+            document.getElementById('file-indicator').innerHTML = `
+                <ion-icon name="${iconName}"></ion-icon> 
+                <span id="file-name-text">${nombreArchivo}</span> adjuntado
+            `;
+
+            // Convertir a Base64
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                archivoBase64 = e.target.result.split(',')[1]; 
+            };
+            reader.readAsDataURL(archivo);
+        }
+    }
+
+    async function enviarMensaje() {
+        const input = document.getElementById('user-input');
+        const mensaje = input.value.trim();
+        const sesionId = document.getElementById('sesion-id').value;
+        
+        if (!mensaje && !archivoBase64) return;
+
+        window.speechSynthesis.cancel(); 
+
+        const chatHistory = document.getElementById('chat-history');
+        
+        // Mostrar en el chat si se envió con archivo
+        let textoMostrar = mensaje;
+        if (nombreArchivo) textoMostrar += `<br><small style="color: #ccc;">📎 Adjunto: ${nombreArchivo}</small>`;
+        
+        chatHistory.innerHTML += `<div class="message user-msg">${textoMostrar}</div>`;
+        input.value = '';
+        hacerScrollAbajo();
+        
+        const loadingId = "loading-" + Date.now();
+        chatHistory.innerHTML += `<div class="message ia-msg" id="${loadingId}"><ion-icon name="ellipsis-horizontal" style="animation: latido 1s infinite; font-size: 1.5rem;"></ion-icon></div>`;
+        hacerScrollAbajo();
+
+        // Preparar el paquete (Payload)
+        const payload = { 
+            mensaje: mensaje, 
+            sesion_id: sesionId,
+            archivo_b64: archivoBase64,
+            nombre_archivo: nombreArchivo
+        };
+
+        // Limpiar adjuntos después de preparar el envío
+        archivoBase64 = null;
+        nombreArchivo = null;
+        document.getElementById('file-upload').value = "";
+        document.getElementById('file-indicator').style.display = 'none';
+
+        try {
+            const response = await fetch('/enviar_mensaje', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload) 
+            });
+            
+            const data = await response.json();
+            document.getElementById(loadingId).remove();
+            
+            chatHistory.innerHTML += `<div class="message ia-msg">${marked.parse(data.respuesta)}</div>`;
+            hacerScrollAbajo();
+            leerTextoEnVozAlta(data.respuesta);
+
+            if (data.nuevo_titulo) {
+                setTimeout(() => window.location.reload(), 1500);
+            }
+
+        } catch (error) {
+            document.getElementById(loadingId).remove();
+            chatHistory.innerHTML += `<div class="message ia-msg" style="color: #FF453A;">Error de conexión.</div>`;
+        }
+    }
+</script>
+{% endblock %}

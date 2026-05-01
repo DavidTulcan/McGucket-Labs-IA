@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acceso Terminal UPEC - McGucket Labs</title>
+    <!-- Tipografía Apple -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Íconos de iOS -->
+    <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+
+    <style>
+        :root {
+            --ios-blue: #0A84FF;
+            --ios-blue-glow: rgba(10, 132, 255, 0.4);
+            --ios-red: #FF453A;
+            --ios-dark-surface: rgba(18, 18, 20, 0.65); /* Más cristalino */
+            --glass-border: rgba(255, 255, 255, 0.12);
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+            overflow: hidden; color: white; -webkit-font-smoothing: antialiased;
+        }
+
+        /* 🎥 VIDEO DE FONDO */
+        .video-background {
+            position: fixed; right: 0; bottom: 0;
+            min-width: 100%; min-height: 100%;
+            width: auto; height: auto;
+            z-index: -100;
+            object-fit: cover;
+        }
+
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at left, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.85) 100%);
+            z-index: -99;
+        }
+
+        .main-container {
+            display: flex; height: 100%; width: 100%;
+            justify-content: flex-end; 
+            align-items: center; 
+        }
+
+        /* 📱 LOGIN CARD PREMIUM */
+        .login-card {
+            width: 420px; max-width: 90%;
+            background: var(--ios-dark-surface);
+            backdrop-filter: blur(40px); /* Desenfoque extremo iOS */
+            -webkit-backdrop-filter: blur(40px);
+            border-radius: 24px; 
+            border: 1px solid var(--glass-border);
+            border-top: 1px solid rgba(255,255,255,0.2); /* Brillo superior */
+            padding: 45px 40px; margin-right: 8%; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8), 0 0 30px rgba(10, 132, 255, 0.15);
+            text-align: center;
+            /* Animaciones */
+            animation: slideIn 0.8s cubic-bezier(0.25, 0.8, 0.25, 1), levitar 6s infinite ease-in-out;
+        }
+
+        @keyframes slideIn {
+            0% { opacity: 0; transform: translateX(50px) scale(0.95); }
+            100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+
+        @keyframes levitar {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+            100% { transform: translateY(0); }
+        }
+
+        /* Badge de Seguridad */
+        .secure-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: rgba(48, 209, 88, 0.15); color: #30D158;
+            padding: 6px 12px; border-radius: 20px; font-size: 0.75rem;
+            font-weight: 600; margin-bottom: 25px; border: 1px solid rgba(48, 209, 88, 0.3);
+            letter-spacing: 0.5px; text-transform: uppercase;
+        }
+        .secure-badge ion-icon { font-size: 1rem; animation: latido 2s infinite; }
+        @keyframes latido { 0% { opacity: 1;} 50% { opacity: 0.5;} 100% { opacity: 1;} }
+
+        /* Header de la marca */
+        .brand-header { margin-bottom: 35px; }
+        .brand-title {
+            font-size: 1.8rem; font-weight: 700; letter-spacing: -1px;
+            display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 5px;
+        }
+        .brand-title ion-icon { color: var(--ios-blue); filter: drop-shadow(0 0 10px var(--ios-blue-glow)); }
+        .brand-subtitle { font-size: 0.95rem; color: rgba(255,255,255,0.6); font-weight: 300;}
+
+        /* Inputs con íconos integrados */
+        .input-group { position: relative; margin-bottom: 25px; text-align: left;}
+        
+        .input-group ion-icon {
+            position: absolute; left: 18px; top: 16px;
+            color: rgba(255,255,255,0.4); font-size: 1.3rem;
+            transition: 0.3s; pointer-events: none;
+        }
+
+        .input-group input {
+            width: 100%; box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--glass-border);
+            padding: 16px 20px 16px 50px; /* Espacio para el ícono a la izq */
+            border-radius: 14px; color: white; font-size: 1rem; outline: none;
+            transition: all 0.3s;
+        }
+
+        .input-group input::placeholder { color: transparent; }
+
+        .input-group input:focus {
+            border-color: var(--ios-blue);
+            background: rgba(10, 132, 255, 0.05);
+            box-shadow: 0 0 15px var(--ios-blue-glow);
+        }
+
+        .input-group input:focus ~ ion-icon, .input-group input:not(:placeholder-shown) ~ ion-icon {
+            color: var(--ios-blue);
+        }
+
+        .input-group label {
+            position: absolute; left: 50px; top: 16px; color: rgba(255,255,255,0.4);
+            transition: 0.3s; pointer-events: none; font-size: 1rem;
+        }
+
+        /* Animación del Label */
+        .input-group input:focus ~ label, .input-group input:not(:placeholder-shown) ~ label {
+            top: -12px; left: 15px; font-size: 0.8rem; color: var(--ios-blue);
+            background: #111; padding: 2px 8px; border-radius: 6px; font-weight: 600;
+        }
+
+        /* Botón de Login Mejorado */
+        .btn-login {
+            width: 100%; padding: 16px; margin-top: 10px;
+            background: linear-gradient(135deg, #0A84FF 0%, #005bb5 100%);
+            color: white; border: none; border-radius: 14px;
+            font-size: 1.05rem; font-weight: 600; cursor: pointer;
+            transition: all 0.3s; box-shadow: 0 4px 15px var(--ios-blue-glow);
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-login:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(10, 132, 255, 0.6); }
+        .btn-login:active { transform: scale(0.97); }
+
+        .footer-text { margin-top: 30px; font-size: 0.8rem; color: rgba(255,255,255,0.4); line-height: 1.5; }
+
+        /* Mensajes de error refinados */
+        .flash-messages { margin-bottom: 25px; }
+        .alert {
+            padding: 12px 15px; border-radius: 12px; font-size: 0.85rem; font-weight: 500;
+            display: flex; align-items: center; gap: 8px; text-align: left;
+        }
+        .alert-error {
+            background-color: rgba(255, 69, 58, 0.1); color: var(--ios-red); border: 1px solid rgba(255, 69, 58, 0.3);
+        }
+        .alert-success {
+            background-color: rgba(48, 209, 88, 0.1); color: #30D158; border: 1px solid rgba(48, 209, 88, 0.3);
+        }
+
+        /* Adaptación para celulares */
+        @media (max-width: 768px) {
+            .main-container { justify-content: center; }
+            .login-card { margin-right: 0; padding: 35px 25px; }
+        }
+    </style>
+</head>
+<body>
+
+    <video autoplay loop muted playsinline class="video-background">
+        <source src="{{ url_for('static', filename='videos/113369-697718072_small.mp4') }}" type="video/mp4">
+    </video>
+    
+    <div class="overlay"></div>
+
+    <div class="main-container">
+        <div class="login-card">
+            
+            <div class="secure-badge">
+                <ion-icon name="shield-checkmark"></ion-icon> Conexión Cifrada 256-bit
+            </div>
+
+            <div class="brand-header">
+                <div class="brand-title">
+                    <ion-icon name="terminal"></ion-icon> McGucket Labs
+                </div>
+                <div class="brand-subtitle">Red Privada Universitaria UPEC</div>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-messages">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }}">
+                                <ion-icon name="{% if category == 'error' %}warning{% else %}checkmark-circle{% endif %}"></ion-icon>
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <form action="{{ url_for('procesar_login') }}" method="POST">
+                <div class="input-group">
+                    <input type="email" name="email" id="email" required placeholder=" ">
+                    <ion-icon name="mail-outline"></ion-icon>
+                    <label for="email">Correo Institucional</label>
+                </div>
+                
+                <div class="input-group">
+                    <input type="password" name="password" id="password" required placeholder=" ">
+                    <ion-icon name="lock-closed-outline"></ion-icon>
+                    <label for="password">Contraseña de Acceso</label>
+                </div>
+
+                <button type="submit" class="btn-login">
+                    Iniciar Sesión <ion-icon name="arrow-forward-outline"></ion-icon>
+                </button>
+            </form>
+
+            <div class="footer-text">
+                Protocolo de acceso restringido.<br>
+                Requiere validación estricta de dominio <strong>@upec.edu.ec</strong>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>
